@@ -73,15 +73,15 @@ export function engagementsDocBody(list: Row[], roc: boolean): string {
       fmtDate(e.next_followup_on, roc), e.next_step ?? ''])) + foot(roc)
 }
 export function companiesDocBody(list: Row[], roc: boolean): string {
-  return P('企業資料庫', { h: true, sz: 32 }) + TB(['企業', '窗口', '電話／Email', '網站', '簡介'],
+  return P('企業資料庫', { h: true, sz: 32 }) + TB(['企業', '窗口', '電話／Email／LINE', '網站', '簡介'],
     list.map(c => [c.legal_name, ((c.company_contacts ?? []) as Row[]).map(x => x.name).join('、') || '未定',
-      ((c.company_contacts ?? []) as Row[]).map(x => [x.phone, x.email].filter(Boolean).join(' ')).join('；') || '未定', c.website ?? '', c.summary ?? ''])) + foot(roc)
+      ((c.company_contacts ?? []) as Row[]).map(x => [x.phone, x.email, x.line_name && 'LINE：' + x.line_name].filter(Boolean).join(' ')).join('；') || '未定', c.website ?? '', c.summary ?? ''])) + foot(roc)
 }
 export function schoolsDocBody(list: Row[], roc: boolean): string {
   return P('學校與科系', { h: true, sz: 32 }) + TB(['學校', '類型', '地區', '科系', '聯繫老師', '查證'],
     list.map(s => [s.name, s.level, U([s.county, s.district].filter(Boolean).join('')),
       ((s.departments ?? []) as Row[]).map(d => d.name + (d.valid_to ? '（已停招／改名）' : '')).join('、') || '未設定',
-      ((s.school_contacts ?? []) as Row[]).map(x => x.name + (x.phone ? ' ' + x.phone : '')).join('；') || '未定', s.verified_at ? fmtDate(s.verified_at, roc) : '尚未查證'])) + foot(roc)
+      ((s.school_contacts ?? []) as Row[]).map(x => [x.name, x.phone, x.email, x.line_name && 'LINE：' + x.line_name].filter(Boolean).join(' ')).join('；') || '未定', s.verified_at ? fmtDate(s.verified_at, roc) : '尚未查證'])) + foot(roc)
 }
 export async function exportDocx(name: string, body: string) { downloadBytes(`${name}.docx`, await buildDocx(body)) }
 

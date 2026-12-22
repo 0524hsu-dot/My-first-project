@@ -20,8 +20,8 @@ export default function Schools() {
     <div className="bar"><input placeholder="搜尋學校名稱" value={q} onChange={e => setQ(e.target.value)} aria-label="搜尋學校" />
       <button className="btn p" onClick={() => setAdding(true)}>＋ 新增學校</button>
       <button className="btn" onClick={() => exportDocx('學校與科系', schoolsDocBody(list, roc))}>下載 Word</button>
-      <button className="btn" onClick={() => downloadCSV('學校與科系', ['學校', '類型', '縣市', '行政區', '地址', '官網', '科系', '聯繫老師', '電話', 'Email', '查證日'],
-        list.flatMap(s => { const ds = (s.departments ?? []) as Row[]; const c = ((s.school_contacts ?? []) as Row[])[0]; return (ds.length ? ds : [{ name: '' }]).map(d => [s.name, s.level, s.county, s.district, s.address, s.website, d.name, c?.name, c?.phone, c?.email, s.verified_at]) }))}>下載 CSV</button></div>
+      <button className="btn" onClick={() => downloadCSV('學校與科系', ['學校', '類型', '縣市', '行政區', '地址', '官網', '科系', '聯繫老師', '電話', 'Email', 'LINE', '老師備註', '學校備註', '查證日'],
+        list.flatMap(s => { const ds = (s.departments ?? []) as Row[]; const cs = (s.school_contacts ?? []) as Row[]; return (ds.length ? ds : [{ name: '' }]).flatMap(d => (cs.length ? cs : [{} as Row]).map(c => [s.name, s.level, s.county, s.district, s.address, s.website, d.name, c?.name, c?.phone, c?.email, c?.line_name, c?.note, s.note, s.verified_at])) }))}>下載 CSV</button></div>
     {adding && <SchoolForm onDone={id => { setAdding(false); if (id) setSel(id); data.reload() }} />}
     <div className="chips">{['', ...regions].map(r => <button key={r} className={`chip ${rg === r ? 'on' : ''}`} onClick={() => setRg(r)}>{r || '全部'}</button>)}</div>
     <div className="split"><div className="list">
@@ -55,7 +55,8 @@ function SchoolForm({ s, onDone }: { s?: Row; onDone: (id?: string) => void }) {
 function Detail({ s, roc, reload }: { s: Row; roc: boolean; reload: () => void }) {
   const [editing, setEditing] = useState(false)
   const [dn, setDn] = useState(''); const [df, setDf] = useState('')
-  const [c, setC] = useState({ name: '', title: '', phone: '', email: '' })
+  const [c, setC] = useState({ name: '', title: '', phone: '', email: '', line_name: '', note: '' })
+  const [editingContact, setEditingContact] = useState<string | null>(null)
   const depts = (s.departments ?? []) as Row[]; const contacts = (s.school_contacts ?? []) as Row[]
   return <>
     {editing ? <SchoolForm s={s} onDone={() => { setEditing(false); reload() }} /> : <div className="card"><div className="row"><h2>{s.name}</h2><div className="acts" style={{ margin: 0 }}><button className="btn" onClick={() => setEditing(true)}>編輯</button></div></div>
@@ -74,11 +75,14 @@ function Detail({ s, roc, reload }: { s: Row; roc: boolean; reload: () => void }
         <input placeholder="科系名稱，例：資訊管理系" value={dn} onChange={e => setDn(e.target.value)} /><input placeholder="領域（選填）" value={df} onChange={e => setDf(e.target.value)} /><button className="btn p">新增科系</button></form>
       <p className="meta">停招或改名時，舊科系會保留並標上日期，過去專案的紀錄不會被改壞。已被接洽使用的科系無法刪除，請改用標記停招。</p></div>
     <div className="card"><h2>聯繫老師（{contacts.length}）</h2>
-      {contacts.map(k => <div className="row crow" key={k.id}><div><b>{k.name}</b> {k.title} <span className="meta">{k.phone} {k.email}</span></div>
-        <button className="btn d" onClick={async () => { if (await run(supabase.from('school_contacts').delete().eq('id', k.id))) reload() }}>刪除</button></div>)}
+      {contacts.map(k => <div className="row crow" key={k.id}><div><b>{k.name}</b> {k.title} <span className="meta">{k.phone} {k.email}{k.line_name && "・LINE：" + k.line_name}</span>{k.note && <div className="meta">備註：{k.note}</div>}</div>
+        <div className="acts"><button className="btn" onClick={() => { setEditingContact(k.id); setC({ name: k.name, title: k.title ?? '', phone: k.phone ?? '', email: k.email ?? '', line_name: k.line_name ?? '', note: k.note ?? '' }) }}>編輯</button><button className="btn d" onClick={async () => { if (await run(supabase.from('school_contacts').delete().eq('id', k.id))) reload() }}>刪除</button></div></div>)}
       {!contacts.length && <Empty>尚未記錄聯繫老師。</Empty>}
-      <form className="add" onSubmit={async e => { e.preventDefault(); if (!c.name.trim()) return; if (await run(supabase.from('school_contacts').insert({ school_id: s.id, name: c.name.trim(), title: nz(c.title), phone: nz(c.phone), email: nz(c.email) }), '已新增聯繫老師')) { setC({ name: '', title: '', phone: '', email: '' }); reload() } }}>
+      <form className="add" onSubmit={async e => { e.preventDefault(); if (!c.name.trim()) return; const values = { name: c.name.trim(), title: nz(c.title), phone: nz(c.phone), email: nz(c.email), line_name: nz(c.line_name), note: nz(c.note) }; if (await run(editingContact ? supabase.from('school_contacts').update(values).eq('id', editingContact) : supabase.from('school_contacts').insert({ school_id: s.id, ...values }), '已新增聯繫老師')) { setC({ name: '', title: '', phone: '', email: '', line_name: '', note: '' }); setEditingContact(null); reload() } }}>
         <input placeholder="姓名" value={c.name} onChange={e => setC({ ...c, name: e.target.value })} /><input placeholder="職稱" value={c.title} onChange={e => setC({ ...c, title: e.target.value })} />
-        <input placeholder="電話" value={c.phone} onChange={e => setC({ ...c, phone: e.target.value })} /><input placeholder="Email" value={c.email} onChange={e => setC({ ...c, email: e.target.value })} /><button className="btn p">新增</button></form></div>
+        <input placeholder="電話" value={c.phone} onChange={e => setC({ ...c, phone: e.target.value })} /><input placeholder="Email" value={c.email} onChange={e => setC({ ...c, email: e.target.value })} />
+        <input placeholder="LINE 名稱／ID" value={c.line_name} onChange={e => setC({ ...c, line_name: e.target.value })} />
+        <input placeholder="聯繫備註" value={c.note} onChange={e => setC({ ...c, note: e.target.value })} />
+        <button className="btn p">{editingContact ? '儲存修改' : '新增'}</button>{editingContact && <button type="button" className="btn" onClick={() => { setEditingContact(null); setC({ name: '', title: '', phone: '', email: '', line_name: '', note: '' }) }}>取消編輯</button>}</form></div>
   </>
 }

@@ -8,7 +8,7 @@ import NewEngagementForm from '../components/NewEngagementForm'
 import { PRE_CONFIRM, executingDays, isDueNow, negotiatingCases, sortByDue, type Row } from '../lib/workbench'
 import { engagementsDocBody, exportDocx } from '../lib/docx'
 
-const ENG_SELECT = '*, companies(legal_name), schools(name), departments(name), school_contacts(name,phone,email), visit_days(id,title,status,confirmed_date,tentative_date)'
+const ENG_SELECT = '*, companies(legal_name), schools(name), departments(name), school_contacts(name,phone,email,line_name,note), company_contacts(name,phone,email,line_name,note), visit_days(id,title,status,confirmed_date,tentative_date)'
 const DAY_SELECT = '*, visit_company_stops(id, companies(legal_name)), visit_school_participants(id, schools(name), departments(name)), visit_lunches(*)'
 
 export default function Home() {
@@ -101,7 +101,8 @@ function EngagementCard({ e, days, onChange }: { e: Row; days: Row[]; onChange: 
         <div><Tag kind={due.state === 'overdue' || due.state === 'today' ? 'od' : undefined}>{due.label}</Tag><Tag>{WAIT_LABEL[e.waiting_on]}</Tag><Tag>企業：{STATUS_LABEL[e.company_status]}</Tag></div></div>
       <div className="meta">最後聯繫：<b>{e.last_contact_on ? fmtDate(e.last_contact_on, roc) : '尚無紀錄'}</b>　下次追蹤：<b>{fmtDate(e.next_followup_on, roc)}</b></div>
       {e.missing_info && <div className="meta">尚缺：<b>{e.missing_info}</b></div>}
-      <div className="meta">人數：學生 {e.students ?? '未定'}、師長 {e.teachers ?? '未定'}{e.school_contacts && <>　聯繫老師：<b>{e.school_contacts.name}</b>{e.school_contacts.phone && `（${e.school_contacts.phone}）`}</>}</div>
+      {e.company_contacts && <div className="meta">企業窗口：<b>{e.company_contacts.name}</b>　{[e.company_contacts.phone, e.company_contacts.email, e.company_contacts.line_name && "LINE：" + e.company_contacts.line_name, e.company_contacts.note && "備註：" + e.company_contacts.note].filter(Boolean).join("・")}</div>}
+      <div className="meta">人數：學生 {e.students ?? '未定'}、師長 {e.teachers ?? '未定'}{e.school_contacts && <>　聯繫老師：<b>{e.school_contacts.name}</b>{e.school_contacts.phone && `（${e.school_contacts.phone}）`}{e.school_contacts.email && `・${e.school_contacts.email}`}{e.school_contacts.line_name && `・LINE：${e.school_contacts.line_name}`}{e.school_contacts.note && `・備註：${e.school_contacts.note}`}</>}</div>
       <div className="meta">帶隊老師：<b>{e.leader_teacher || '未定'}</b>　集合地點：<b>{e.assembly_point || '未定'}</b>　遊覽車：<b>{BUS_LABEL[e.bus_status]}</b></div>
       <div className="meta">下一步：<b>{e.next_step || '未填'}</b></div>
       <div className="acts">
